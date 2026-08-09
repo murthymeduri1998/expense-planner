@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.svg">
+<title>Expense Planner</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+<header><div><div class="eyebrow">AUGUST 2026</div><h1>Expense Planner</h1></div><button id="monthBtn" class="iconbtn">☰</button></header>
+
+<main>
+<section class="hero">
+  <div><span>Available</span><strong id="available">₹0</strong></div>
+  <div class="heroStats"><span>Income <b id="income">₹0</b></span><span>Spent <b id="spent">₹0</b></span></div>
+</section>
+
+<section class="grid2">
+  <article class="card"><small>Monthly budget</small><h2 id="budget">₹0</h2><div class="progress"><i id="progress"></i></div><small id="budgetText">₹0 remaining</small></article>
+  <article class="card"><small>Today's spending</small><h2 id="today">₹0</h2><small id="dailyHint">Add your first expense</small></article>
+</section>
+
+<section class="sectionHead"><h2>Quick actions</h2></section>
+<div class="actions">
+<button class="primary" onclick="openExpense()">＋ Expense</button>
+<button onclick="openIncome()">＋ Income</button>
+<button onclick="showTab('planner')">Planner</button>
+<button onclick="showTab('reports')">Reports</button>
+</div>
+
+<section class="sectionHead"><h2>Category budget</h2><button onclick="showTab('planner')">Edit</button></section>
+<div id="categories"></div>
+
+<section class="sectionHead"><h2>Recent transactions</h2><button onclick="showTab('transactions')">See all</button></section>
+<div id="recent"></div>
+
+<section class="insight card"><b>Smart insight</b><p id="insight">Start logging expenses and the app will calculate your spending pattern.</p></section>
+</main>
+
+<nav>
+<button class="active" data-tab="dashboard" onclick="showTab('dashboard')">⌂<span>Dashboard</span></button>
+<button data-tab="transactions" onclick="showTab('transactions')">☷<span>Transactions</span></button>
+<button class="addnav" onclick="openExpense()">＋</button>
+<button data-tab="planner" onclick="showTab('planner')">▣<span>Planner</span></button>
+<button data-tab="reports" onclick="showTab('reports')">◔<span>Reports</span></button>
+</nav>
+</div>
+
+<div id="modal" class="modal hidden"><div class="sheet"><button class="close" onclick="closeModal()">×</button><div id="modalContent"></div></div></div>
+<script src="app.js"></script>
+</body></html>
