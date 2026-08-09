@@ -18,8 +18,44 @@ async function transactions(a){a.sort((x,y)=>y.created-x.created);return `<h2 cl
 async function filterTx(){let q=document.getElementById('txSearch').value.toLowerCase(),a=(await allTx()).filter(x=>`${x.note} ${x.category} ${x.method} ${x.date}`.toLowerCase().includes(q)).sort((x,y)=>y.created-x.created);document.getElementById('txList').innerHTML=a.map(txHtml).join('')||'<div class="empty">No matching transactions.</div>'}
 async function planner(a){let t=totals(a);return `<h2 class="pageTitle">Budget Planner</h2><p class="subtle">Your plan is stored locally and synced safely.</p><div class="summaryGrid"><div class="metric"><small>Monthly income</small><b>${money(meta.income)}</b></div><div class="metric"><small>Total budget</small><b>${money(t.budget)}</b></div></div><div class="settingCard"><div class="settingRow"><div class="grow"><b>Monthly income & total budget</b><small>Edit your monthly plan.</small></div><button onclick="editPlan()">Edit</button></div>${meta.categories.map(c=>`<div class="settingRow"><div class="grow"><b>${c.icon} ${esc(c.name)}</b><small>Budget ${money(c.budget)}</small></div><button onclick="editCategory('${esc(c.name)}')">Edit</button></div>`).join('')}</div>`}
 async function reports(a){let t=totals(a),by=meta.categories.map(c=>({name:c.name,spent:a.filter(x=>x.type==='expense'&&x.category===c.name).reduce((s,x)=>s+x.amount,0)})).sort((x,y)=>y.spent-x.spent);return `<h2 class="pageTitle">Reports</h2><p class="subtle">August 2026 summary.</p><div class="summaryGrid"><div class="metric"><small>Income</small><b>${money(meta.income)}</b></div><div class="metric"><small>Expenses</small><b>${money(t.spent)}</b></div><div class="metric"><small>Remaining</small><b>${money(t.available)}</b></div><div class="metric"><small>Budget used</small><b>${t.budget?Math.round(t.spent/t.budget*100):0}%</b></div></div><div class="sectionHead"><h2>Top categories</h2></div>${by.map(x=>`<div class="category"><div class="catTop"><b>${esc(x.name)}</b><span>${money(x.spent)}</span></div></div>`).join('')}`}
-async function settings(){let last=syncConfig?.lastSync?new Date(syncConfig.lastSync).toLocaleString():'Never';let devices=syncConfig?.devices||[];let rows=devices.length?devices.map(d=>{let online=Date.now()-new Date(d.lastSeen||0).getTime()<180000;return `<div class="device"><span class="dot ${online?'online':''}"></span><div><b>${esc(d.deviceName||'Device')}</b><small>${online?'Online':'Offline'} · ${d.lastSeen?'Last seen '+new Date(d.lastSeen).toLocaleString():'Not seen'}</small></div></div>`}).join(''):'<div class="empty">No devices checked in yet.</div>';return `<h2 class="pageTitle">Settings & Sync</h2><p class="subtle">One shared Google Sheet connection. Sync is merge-first and never clears old logs.</p><div class="settingCard"><div class="settingRow"><div class="grow"><b>Google Sheets</b><small>${syncConfig?'Connected · '+esc(syncConfig.sheetLabel||'Expense Planner'):'Not connected'}</small></div><span class="status ${syncConfig?'connected':''}">${syncConfig?'CONNECTED':'OFFLINE'}</span></div>${syncConfig?`<div class="settingRow"><div class="grow"><b>Last sync</b><small>${last}</small></div><button onclick="syncNow(true)">Sync now</button></div><div class="settingRow"><div class="grow"><b>Connection ID</b><small>${esc(syncConfig.connectionId||'')}</small></div></div><div class="settingRow"><div class="grow"><b>Remove connection</b><small>Disconnect this device only.</small></div><button onclick="removeConnection()">Remove</button></div>`:`<div class="settingRow"><div class="grow"><b>Connect Google Sheets</b><small>Connect once; other devices discover it.</small></div><button onclick="connectWizard()">Connect</button></div>`}</div><div class="sectionHead"><h2>Devices</h2><button onclick="syncNow(true)">Refresh</button></div><div class="settingCard">${rows}</div>`;}
+async function settings(){
+  const last=syncConfig?.lastSync?new Date(syncConfig.lastSync).toLocaleString():'Never';
+  const devices=syncConfig?.devices||[];
+  const rows=devices.length?devices.map(d=>{
+    const online=Date.now()-new Date(d.lastSeen||0).getTime()<180000;
+    return `<div class="device"><span class="dot ${online?'online':''}"></span><div><b>${esc(d.deviceName||'Device')}</b><small>${online?'Online':'Offline'} · ${d.lastSeen?'Last seen '+new Date(d.lastSeen).toLocaleString():'Not seen'}</small></div></div>`;
+  }).join(''):'<div class="empty">No devices checked in yet.</div>';
+  return `<h2 class="pageTitle">Settings & Sync</h2>
+  <p class="subtle">One shared Google Sheet connection. Sync is merge-first and never clears old logs.</p>
+  <div class="settingCard">
+    <div class="settingRow">
+      <div class="grow"><b>Google Sheets</b><small>${syncConfig?'Connected · '+esc(syncConfig.sheetLabel||'Expense Planner'):'Not connected'}</small></div>
+      <span class="status ${syncConfig?'connected':''}">${syncConfig?'CONNECTED':'OFFLINE'}</span>
+    </div>
+    <div class="settingRow">
+      <div class="grow"><b>Connect / Reconnect Google Sheets</b><small>Enter the Google Sheet ID once. Other devices discover the same connection.</small></div>
+      <button onclick="connectWizard()">Connect</button>
+    </div>
+    ${syncConfig?`
+      <div class="settingRow"><div class="grow"><b>Last sync</b><small>${last}</small></div><button onclick="syncNow(true)">Sync now</button></div>
+      <div class="settingRow"><div class="grow"><b>Connection ID</b><small>${esc(syncConfig.connectionId||'')}</small></div></div>
+      <div class="settingRow"><div class="grow"><b>Remove this device</b><small>Disconnect this device only. Cloud data remains.</small></div><button onclick="removeConnection()">Remove</button></div>`:''}
+  </div>
+  <div class="sectionHead"><h2>Devices</h2><button onclick="syncNow(true)">Refresh</button></div>
+  <div class="settingCard">${rows}</div>
+  <div class="settingCard">
+    <div class="settingRow"><div class="grow"><b>Export CSV</b><small>Download local transactions.</small></div><button onclick="exportCSV()">Export</button></div>
+    <div class="settingRow"><div class="grow"><b>Clear local database</b><small>Does not delete Google Sheet data.</small></div><button onclick="clearLocal()">Clear</button></div>
+  </div>`;
+}
 
+function form(type){let cats=meta.categories.map(c=>`<option value="${esc(c.name)}">${c.icon} ${esc(c.name)}</option>`).join('');return `<h2>Add ${type==='expense'?'Expense':'Income'}</h2><div class="segment"><button class="${type==='expense'?'active':''}" onclick="openExpense()">Expense</button><button class="${type==='income'?'active':''}" onclick="openIncome()">Income</button></div><div class="field"><label>Amount</label><input id="amount" class="amountInput" type="number" inputmode="decimal" placeholder="₹ 0"></div>${type==='expense'?`<div class="field"><label>Category</label><select id="category">${cats}</select></div>`:''}<div class="field"><label>Date</label><input id="date" type="date" value="${today()}"></div>${type==='expense'?`<div class="field"><label>Payment method</label><select id="method"><option>UPI</option><option>Cash</option><option>Debit Card</option><option>Credit Card</option><option>Bank Transfer</option></select></div>`:''}<div class="field"><label>${type==='expense'?'Merchant / note':'Income source'}</label><input id="note" placeholder="${type==='expense'?'e.g. Groceries':'e.g. Salary'}"></div><button class="submit" onclick="addTx('${type}')">Save ${type}</button>`}
+function openExpense(){openModal(form('expense'))}
+function openIncome(){openModal(form('income'))}
+function openModal(x){document.getElementById('modalContent').innerHTML=x;document.getElementById('modal').classList.remove('hidden');setTimeout(()=>document.getElementById('amount')?.focus(),50)}
+function closeModal(){document.getElementById('modal').classList.add('hidden')}
+function modalOutside(e){if(e.target.id==='modal')closeModal()}
+async function addTx(type){let amount=Number(document.getElementById('amount').value);if(!amount||amount<=0)return alert('Enter a valid amount.');let x={id:uid(),created:Date.now(),updated:Date.now(),deleted:false,type,amount,category:type==='expense'?document.getElementById('category').value:'Income',date:document.getElementById('date').value,method:document.getElementById('method')?.value||'',note:document.getElementById('note').value.trim()};await putTx(x);if(type==='income')meta.income+=amount;await putMeta();closeModal();await render();if(syncConfig)syncNow(false)}
 function editPlan(){openModal(`<h2>Edit monthly plan</h2><div class="field"><label>Monthly income</label><input id="planIncome" type="number" value="${meta.income}"></div><div class="field"><label>Total budget</label><input id="planBudget" type="number" value="${meta.budget||meta.categories.reduce((s,x)=>s+x.budget,0)}"></div><button class="submit" onclick="savePlan()">Save plan</button>`)}async function savePlan(){meta.income=Number(document.getElementById('planIncome').value)||0;meta.budget=Number(document.getElementById('planBudget').value)||0;await putMeta();closeModal();render();if(syncConfig)syncNow(false)}function editCategory(n){let c=meta.categories.find(x=>x.name===n);openModal(`<h2>Edit category</h2><div class="field"><label>Category</label><input disabled value="${esc(c.name)}"></div><div class="field"><label>Monthly budget</label><input id="catBudget" type="number" value="${c.budget}"></div><button class="submit" onclick="saveCategory('${esc(n)}')">Save</button>`)}async function saveCategory(n){meta.categories.find(x=>x.name===n).budget=Number(document.getElementById('catBudget').value)||0;await putMeta();closeModal();render()}
 function openDrawer(){document.getElementById('drawer').classList.add('open');document.getElementById('backdrop').classList.remove('hidden')}function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('backdrop').classList.add('hidden')}function showView(v){currentView=v;render();window.scrollTo({top:0,behavior:'smooth'})}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
@@ -39,14 +75,35 @@ async function discoverConnection(){
  catch(e){console.warn('Discovery failed',e)}return false;
 }
 async function connectWizard(){
- openModal(`<h2>Connect Google Sheets</h2><p class="subtle">Connect once. Other devices can discover the same connection automatically.</p><div class="field"><label>Google Sheet ID or URL</label><input id="sheetId" placeholder="Paste Google Sheet ID or full URL"></div><div class="field"><label>Device name</label><input id="deviceName" value="${esc(deviceNameGuess())}"></div><button class="submit" onclick="startConnection()">Connect & Merge</button>`);
+  openModal(`<h2>Connect Google Sheets</h2>
+  <p class="subtle">Connect this device to the shared Google Sheet. Existing local expenses will be merged; nothing is cleared.</p>
+  <div class="field"><label>Google Sheet ID or URL</label><input id="sheetId" autocomplete="off" placeholder="Paste Google Sheet ID or full URL"></div>
+  <div class="field"><label>Device name</label><input id="deviceName" autocomplete="off" value="${esc(deviceNameGuess())}"></div>
+  <button class="submit" id="connectSubmit" onclick="startConnection()">Connect & Merge</button>
+  <p id="connectError" class="subtle"></p>`);
 }
 async function startConnection(){
- const sheetId=normalizeSheetId(document.getElementById('sheetId').value),name=document.getElementById('deviceName').value.trim()||deviceNameGuess();
- if(!sheetId)return alert('Enter the Google Sheet ID or URL.');
- try{const r=await fetch('https://script.google.com/macros/s/AKfycby00swQ-oSPEPW4aWnyL-jf_suo_XQaSGCZ50T0KgAePXx8a4V95iSUO9VRO0NymqEopQ/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'connect',sheetId,deviceId:deviceId(),deviceName:name})}).then(x=>x.json());if(!r.ok)throw Error(r.error||'Connection failed');
- syncConfig={url:'https://script.google.com/macros/s/AKfycby00swQ-oSPEPW4aWnyL-jf_suo_XQaSGCZ50T0KgAePXx8a4V95iSUO9VRO0NymqEopQ/exec',...r.connection,deviceId:deviceId(),deviceName:name,devices:r.devices||[]};localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig));await mergeLocalWithCloud(r.transactions||[],true);closeModal();updateBadge();await render();toast('Google Sheets connected.');}
- catch(e){console.error(e);alert('Connection failed: '+(e.message||e));}
+  const input=document.getElementById('sheetId');
+  const nameInput=document.getElementById('deviceName');
+  const err=document.getElementById('connectError');
+  const btn=document.getElementById('connectSubmit');
+  const sheetId=normalizeSheetId(input?.value);
+  const name=nameInput?.value.trim()||deviceNameGuess();
+  if(!sheetId){if(err)err.textContent='Enter the Google Sheet ID or full Google Sheet URL.';return;}
+  if(btn){btn.disabled=true;btn.textContent='Connecting…';}
+  try{
+    const r=await fetch(DEFAULT_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'connect',sheetId,deviceId:deviceId(),deviceName:name})}).then(x=>x.json());
+    if(!r.ok)throw Error(r.error||'Apps Script rejected the connection.');
+    if(!r.connection)throw Error('Apps Script connected but did not return a connection.');
+    syncConfig={url:DEFAULT_API_URL,...r.connection,deviceId:deviceId(),deviceName:name,devices:r.devices||[]};
+    localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig));
+    await mergeLocalWithCloud(r.transactions||[],true);
+    closeModal();updateBadge();await render();toast('Google Sheets connected and synced.');
+  }catch(e){
+    console.error('CONNECT ERROR',e);
+    if(err)err.textContent='Connection failed: '+(e.message||e);
+    if(btn){btn.disabled=false;btn.textContent='Connect & Merge';}
+  }
 }
 async function mergeLocalWithCloud(cloud,pushAfterMerge=true){
  const local=await allTx(),m=new Map();[...cloud,...local].forEach(x=>{const old=m.get(x.id);if(!old||Number(x.updated||x.created||0)>Number(old.updated||old.created||0))m.set(x.id,x);});
