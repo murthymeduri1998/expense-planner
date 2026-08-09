@@ -1,52 +1,61 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111827"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.svg">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>Expense Planner</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="app">
-<header><div><div class="eyebrow">AUGUST 2026</div><h1>Expense Planner</h1></div><button id="monthBtn" class="iconbtn">☰</button></header>
+  <div id="drawerBackdrop" class="backdrop hidden" onclick="closeDrawer()"></div>
+  <aside id="drawer" class="drawer">
+    <div class="drawerHead">
+      <div class="brandMark">₹</div>
+      <div><strong>Expense Planner</strong><small>Personal finance</small></div>
+      <button class="closeBtn" onclick="closeDrawer()" aria-label="Close">×</button>
+    </div>
+    <nav class="drawerNav">
+      <button data-view="dashboard" onclick="showView('dashboard');closeDrawer()">⌂ <span>Dashboard</span></button>
+      <button data-view="transactions" onclick="showView('transactions');closeDrawer()">☷ <span>Transactions</span></button>
+      <button data-view="planner" onclick="showView('planner');closeDrawer()">▣ <span>Budget Planner</span></button>
+      <button data-view="reports" onclick="showView('reports');closeDrawer()">◔ <span>Reports</span></button>
+      <button data-view="settings" onclick="showView('settings');closeDrawer()">⚙ <span>Settings & Sync</span></button>
+    </nav>
+    <div class="drawerFoot">V2 · Local + Google Sheets</div>
+  </aside>
 
-<main>
-<section class="hero">
-  <div><span>Available</span><strong id="available">₹0</strong></div>
-  <div class="heroStats"><span>Income <b id="income">₹0</b></span><span>Spent <b id="spent">₹0</b></span></div>
-</section>
+  <header class="topbar">
+    <button class="roundBtn" onclick="openDrawer()" aria-label="Open menu">☰</button>
+    <div class="titleBlock">
+      <div id="viewEyebrow">AUGUST 2026</div>
+      <h1 id="viewTitle">Dashboard</h1>
+    </div>
+    <button class="roundBtn notification" onclick="showAlerts()" aria-label="Alerts">♧<i id="alertDot"></i></button>
+  </header>
 
-<section class="grid2">
-  <article class="card"><small>Monthly budget</small><h2 id="budget">₹0</h2><div class="progress"><i id="progress"></i></div><small id="budgetText">₹0 remaining</small></article>
-  <article class="card"><small>Today's spending</small><h2 id="today">₹0</h2><small id="dailyHint">Add your first expense</small></article>
-</section>
+  <main id="main"></main>
 
-<section class="sectionHead"><h2>Quick actions</h2></section>
-<div class="actions">
-<button class="primary" onclick="openExpense()">＋ Expense</button>
-<button onclick="openIncome()">＋ Income</button>
-<button onclick="showTab('planner')">Planner</button>
-<button onclick="showTab('reports')">Reports</button>
+  <nav class="bottomNav">
+    <button data-view="dashboard" onclick="showView('dashboard')">⌂<span>Home</span></button>
+    <button data-view="transactions" onclick="showView('transactions')">☷<span>Transactions</span></button>
+    <button class="fab" onclick="openExpense()">＋</button>
+    <button data-view="reports" onclick="showView('reports')">◔<span>Reports</span></button>
+    <button data-view="settings" onclick="showView('settings')">⚙<span>Settings</span></button>
+  </nav>
+
+  <div id="modal" class="modal hidden" onclick="modalOutside(event)">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <button class="sheetClose" onclick="closeModal()">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
 </div>
-
-<section class="sectionHead"><h2>Category budget</h2><button onclick="showTab('planner')">Edit</button></section>
-<div id="categories"></div>
-
-<section class="sectionHead"><h2>Recent transactions</h2><button onclick="showTab('transactions')">See all</button></section>
-<div id="recent"></div>
-
-<section class="insight card"><b>Smart insight</b><p id="insight">Start logging expenses and the app will calculate your spending pattern.</p></section>
-</main>
-
-<nav>
-<button class="active" data-tab="dashboard" onclick="showTab('dashboard')">⌂<span>Dashboard</span></button>
-<button data-tab="transactions" onclick="showTab('transactions')">☷<span>Transactions</span></button>
-<button class="addnav" onclick="openExpense()">＋</button>
-<button data-tab="planner" onclick="showTab('planner')">▣<span>Planner</span></button>
-<button data-tab="reports" onclick="showTab('reports')">◔<span>Reports</span></button>
-</nav>
-</div>
-
-<div id="modal" class="modal hidden"><div class="sheet"><button class="close" onclick="closeModal()">×</button><div id="modalContent"></div></div></div>
 <script src="app.js"></script>
-</body></html>
+</body>
+</html>
