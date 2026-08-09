@@ -1,34 +1,40 @@
-# Expense Planner V1 — Google Sheets edition
+# Expense Planner V2
 
-## Architecture
-GitHub Pages hosts the PWA. Google Apps Script provides a small API. A private Google Sheet stores transactions. The iPhone keeps a local copy for offline use.
-
-## Files
-- `index.html`, `styles.css`, `app.js`, `manifest.json`, `icon.svg` — PWA
-- `Code.gs` — Google Apps Script API backend
-
-## Google Sheet setup
-1. Create a Google Sheet in your Google Drive.
-2. Open Extensions → Apps Script.
-3. Replace the default code with `Code.gs`.
-4. Save.
-5. Run `setup()` once and authorize it.
-6. Deploy → New deployment → Web app.
-7. Execute as: Me.
-8. Who has access: Anyone.
-9. Copy the `/exec` URL.
-10. In the PWA tap the top-right menu → Cloud sync → paste the URL → Save & sync.
-
-### Important
-For a personal prototype, this is practical. The Web App endpoint is intentionally simple. Before using it for sensitive financial data or sharing it with other users, add proper authentication/authorization and stricter validation.
+## What changed
+- Real working hamburger menu / side drawer
+- Dashboard redesigned for mobile
+- Bottom navigation with working views
+- Separate Transactions, Budget Planner, Reports and Settings pages
+- Google Sheets connection moved to Settings
+- Local storage + Google Sheets sync
+- Duplicate transaction protection in Apps Script
+- CSV export
+- Budget editing
+- Category budget editing
+- Alerts
+- Cleaner expense-entry screen
+- PWA metadata
 
 ## GitHub Pages
-Create a repository, upload the PWA files (not `Code.gs` if you prefer keeping backend separate), then:
-Settings → Pages → Deploy from branch → main → /(root) → Save.
+Upload only:
+index.html
+styles.css
+app.js
+manifest.json
+icon.svg
 
-Open the generated HTTPS URL in Safari → Share → Add to Home Screen.
+Then GitHub -> Settings -> Pages -> Deploy from branch -> main -> /(root).
 
-## Current behavior
-- Local copy is saved immediately.
-- If a Google Apps Script URL is configured, new transactions are pushed to the Sheet.
-- Sync can pull transactions back to the phone.
+## Google Sheets
+Keep Code.gs in Apps Script:
+1. Create a Google Sheet.
+2. Extensions -> Apps Script.
+3. Paste Code.gs.
+4. Run setup once and authorize.
+5. Deploy -> New deployment -> Web app.
+6. Execute as: Me.
+7. Who has access: Anyone.
+8. Copy the /exec URL.
+9. In the app: Settings -> Google Sheets sync -> Configure.
+
+Important: this is still a personal prototype. Before using it for highly sensitive financial information or sharing it with other users, add authentication/authorization and stronger server-side validation.

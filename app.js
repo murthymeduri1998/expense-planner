@@ -1,83 +1,70 @@
-const KEY='expensePlannerV1';
-const defaultData={income:0,budget:0,transactions:[],categories:[
-{name:'Housing',budget:5000},{name:'Food',budget:6000},{name:'Transport',budget:3000},
-{name:'Shopping',budget:2000},{name:'Bills & EMI',budget:7000},{name:'Other',budget:2000}
-]};
-let data=JSON.parse(localStorage.getItem(KEY)||JSON.stringify(defaultData));
-const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:0});
-const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
-function totals(){let spent=data.transactions.filter(x=>x.type==='expense').reduce((a,x)=>a+x.amount,0);return {spent,budget:data.budget||data.categories.reduce((a,x)=>a+x.budget,0),available:(data.income||0)-spent}}
-
-const SYNC_KEY='expensePlannerSyncV1';
+const KEY='expensePlannerV2';
+const SYNC_KEY='expensePlannerSyncV2';
+const defaults={income:0,budget:0,transactions:[],categories:[
+{name:'Housing',budget:5000,icon:'🏠'},{name:'Food',budget:6000,icon:'🍱'},
+{name:'Transport',budget:3000,icon:'🚗'},{name:'Shopping',budget:2000,icon:'🛍️'},
+{name:'Bills & EMI',budget:7000,icon:'💳'},{name:'Entertainment',budget:2000,icon:'🎬'},
+{name:'Other',budget:2000,icon:'📦'}]};
+let data=JSON.parse(localStorage.getItem(KEY)||JSON.stringify(defaults));
 let syncUrl=localStorage.getItem(SYNC_KEY)||'';
+let currentView='dashboard';
 
-async function api(action,payload={}){
-  if(!syncUrl) return null;
-  const r=await fetch(syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...payload})});
-  return await r.json();
-}
-async function syncAll(){
-  if(!syncUrl) return;
-  try{
-    const r=await api('getAll');
-    if(r && r.ok && Array.isArray(r.transactions)){
-      data.transactions=r.transactions;
-      data.income=Number(r.income||0);
-      data.budget=Number(r.budget||0);
-      save(); document.getElementById('monthBtn').onclick=openSync;
-render();
-    }
-  }catch(e){ console.warn('Sync failed',e); }
-}
-async function pushTransaction(tx){
-  if(!syncUrl) return;
-  try{ await api('addTransaction',{transaction:tx}); }catch(e){ console.warn('Push failed',e); }
-}
-function openSync(){
- document.getElementById('modal').classList.remove('hidden');
- document.getElementById('modalContent').innerHTML=`<h2>Cloud sync</h2>
- <p style="color:#6b7280">Paste your deployed Google Apps Script Web App URL here. Your app will keep a local copy and sync transactions to your private Google Sheet.</p>
- <div class="field"><label>Google Apps Script URL</label><input id="syncUrl" value="${syncUrl}" placeholder="https://script.google.com/macros/s/.../exec"></div>
- <button class="submit" onclick="saveSync()">Save & sync</button>
- <button class="submit" style="margin-top:8px;background:#fff;color:#111827;border:1px solid #ddd" onclick="syncAll()">Sync now</button>`;
-}
-function saveSync(){
- syncUrl=document.getElementById('syncUrl').value.trim();
- if(syncUrl)localStorage.setItem(SYNC_KEY,syncUrl); else localStorage.removeItem(SYNC_KEY);
- closeModal(); syncAll();
-}
+const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:0});
+const today=()=>new Date().toISOString().slice(0,10);
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+function totals(){const spent=data.transactions.filter(x=>x.type==='expense').reduce((a,x)=>a+Number(x.amount),0);const budget=data.budget||data.categories.reduce((a,x)=>a+Number(x.budget),0);return {spent,budget,available:Number(data.income||0)-spent}}
+function iconFor(cat){return data.categories.find(x=>x.name===cat)?.icon||'₹'}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 
 function render(){
- let t=totals(); document.getElementById('income').textContent=money(data.income);document.getElementById('spent').textContent=money(t.spent);
- document.getElementById('available').textContent=money(t.available);document.getElementById('budget').textContent=money(t.budget);
- document.getElementById('budgetText').textContent=money(Math.max(t.budget-t.spent,0))+' remaining';
- document.getElementById('progress').style.width=Math.min(100,t.budget? t.spent/t.budget*100:0)+'%';
- let today=new Date().toISOString().slice(0,10), td=data.transactions.filter(x=>x.type==='expense'&&x.date===today).reduce((a,x)=>a+x.amount,0);
- document.getElementById('today').textContent=money(td);
- document.getElementById('dailyHint').textContent=t.budget?money(Math.max(t.budget-t.spent,0))+' left in budget':'Set a monthly budget';
- document.getElementById('categories').innerHTML=data.categories.map(c=>{let s=data.transactions.filter(x=>x.type==='expense'&&x.category===c.name).reduce((a,x)=>a+x.amount,0);return `<div class="cat"><div class="catTop"><span>${c.name}</span><span>${money(s)} / ${money(c.budget)}</span></div><div class="bar"><i style="width:${Math.min(100,c.budget?s/c.budget*100:0)}%"></i></div></div>`}).join('');
- let recent=data.transactions.slice().sort((a,b)=>b.created-a).slice(0,5);
- document.getElementById('recent').innerHTML=recent.length?recent.map(tx=>`<div class="tx"><div><strong>${tx.category||tx.type}</strong><small>${tx.date} · ${tx.method||'—'}${tx.note?' · '+tx.note:''}</small></div><div class="amount">${tx.type==='income'?'+':'−'}${money(tx.amount)}</div></div>`).join(''):'<div class="empty">No transactions yet.<br>Tap + to add one.</div>';
- document.getElementById('insight').textContent= t.spent===0?'Start logging expenses and the dashboard will learn your spending pattern.':(t.spent>t.budget?'⚠️ You are over your monthly budget.':'✅ You are currently within your monthly budget.');
+ const main=document.getElementById('main');
+ const titles={dashboard:'Dashboard',transactions:'Transactions',planner:'Budget Planner',reports:'Reports',settings:'Settings & Sync'};
+ document.getElementById('viewTitle').textContent=titles[currentView];
+ document.getElementById('viewEyebrow').textContent=currentView==='dashboard'?'AUGUST 2026':'EXPENSE PLANNER';
+ document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));
+ const fn={dashboard:dashboardView,transactions:transactionsView,planner:plannerView,reports:reportsView,settings:settingsView}[currentView];
+ main.innerHTML=fn();
+ document.getElementById('alertDot').style.display=totals().spent>totals().budget&&totals().budget>0?'block':'none';
 }
-function openExpense(){modal('expense')}
-function openIncome(){modal('income')}
-function modal(kind){
- document.getElementById('modal').classList.remove('hidden');
- let cats=data.categories.map(c=>`<option>${c.name}</option>`).join('');
- document.getElementById('modalContent').innerHTML=kind==='expense'?`<h2>Add expense</h2>
- <div class="field"><label>Amount</label><input id="amount" type="number" inputmode="decimal" placeholder="₹ 0"></div>
- <div class="field"><label>Category</label><select id="category">${cats}</select></div>
- <div class="field"><label>Date</label><input id="date" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
- <div class="field"><label>Payment method</label><select id="method"><option>UPI</option><option>Cash</option><option>Debit Card</option><option>Credit Card</option><option>Bank Transfer</option></select></div>
- <div class="field"><label>Note</label><input id="note" placeholder="Optional"></div>
- <button class="submit" onclick="addTx('expense')">Save expense</button>`:
- `<h2>Add income</h2><div class="field"><label>Amount</label><input id="amount" type="number" inputmode="decimal" placeholder="₹ 0"></div><div class="field"><label>Source</label><input id="note" placeholder="Salary, freelance, etc."></div><div class="field"><label>Date</label><input id="date" type="date" value="${new Date().toISOString().slice(0,10)}"></div><button class="submit" onclick="addTx('income')">Save income</button>`;
+function dashboardView(){
+ const t=totals(), pct=t.budget?Math.min(100,t.spent/t.budget*100):0;
+ const tx=data.transactions.slice().sort((a,b)=>b.created-a.created).slice(0,5);
+ return `<section class="hero"><div class="heroTop"><div><small>Available this month</small><strong>${money(t.available)}</strong></div><div class="heroMonth">August 2026⌄</div></div>
+ <div class="heroStats"><div><small>Income</small><b>${money(data.income)}</b></div><div><small>Expenses</small><b>${money(t.spent)}</b></div><div><small>Budget left</small><b>${money(Math.max(t.budget-t.spent,0))}</b></div></div></section>
+ <div class="grid2"><div class="card"><small>Budget used</small><h3>${Math.round(pct)}%</h3><div class="progress"><i style="width:${pct}%"></i></div><small>${money(t.spent)} of ${money(t.budget)}</small></div>
+ <div class="card"><small>Today's spending</small><h3>${money(data.transactions.filter(x=>x.type==='expense'&&x.date===today()).reduce((a,x)=>a+x.amount,0))}</h3><small>${t.budget?money(Math.max(t.budget-t.spent,0))+' left in budget':'Set your budget'}</small></div></div>
+ <div class="sectionHead"><h2>Quick actions</h2></div><div class="actions"><button class="primary" onclick="openExpense()">＋ Expense</button><button onclick="openIncome()">＋ Income</button><button onclick="showView('planner')">Budget</button></div>
+ <div class="sectionHead"><h2>Budget overview</h2><button onclick="showView('planner')">Edit</button></div>${data.categories.map(c=>{const s=data.transactions.filter(x=>x.type==='expense'&&x.category===c.name).reduce((a,x)=>a+x.amount,0);const p=c.budget?Math.round(s/c.budget*100):0;return `<div class="category"><div class="catTop"><b>${c.icon} ${esc(c.name)}</b><span>${money(s)} / ${money(c.budget)} · ${p}%</span></div><div class="bar"><i class="${p>100?'over':''}" style="width:${Math.min(100,p)}%"></i></div></div>`}).join('')}
+ <div class="sectionHead"><h2>Recent transactions</h2><button onclick="showView('transactions')">See all</button></div>${tx.length?tx.map(transactionHtml).join(''):'<div class="empty"><b>No expenses yet</b>Add your first transaction using the + button.</div>'}
+ <div class="card insight"><b>Smart insight</b><p>${t.spent===0?'Start logging expenses and the dashboard will calculate your spending pattern.':t.spent>t.budget&&t.budget?'⚠️ You are over your monthly budget. Review the Budget Planner.':'✅ You are currently within your monthly budget.'}</p></div>`;
 }
-function addTx(type){let amount=Number(document.getElementById('amount').value);if(!amount)return alert('Enter an amount');data.transactions.push({id:crypto.randomUUID(),type,amount,category:type==='expense'?document.getElementById('category').value:'Income',date:document.getElementById('date').value,method:document.getElementById('method')?.value||'',note:document.getElementById('note')?.value||'',created:Date.now()});if(type==='income')data.income+=amount;save();pushTransaction(data.transactions[data.transactions.length-1]);closeModal();render()}
+function transactionHtml(x){return `<div class="tx"><div class="txIcon">${x.type==='income'?'💰':iconFor(x.category)}</div><div class="txMain"><b>${esc(x.note||x.category||'Income')}</b><small>${esc(x.date)} · ${esc(x.category||'Income')}${x.method?' · '+esc(x.method):''}</small></div><div class="txAmt ${x.type==='income'?'incomeAmt':'expenseAmt'}">${x.type==='income'?'+':'−'}${money(x.amount)}</div></div>`}
+function transactionsView(){const sorted=data.transactions.slice().sort((a,b)=>b.created-a.created);return `<h2 class="pageTitle">All transactions</h2><p class="subtle">${sorted.length} records · Stored locally${syncUrl?' + Google Sheets sync':''}</p><input class="search" id="txSearch" oninput="filterTx()" placeholder="Search merchant, category or note"><div id="txList">${sorted.length?sorted.map(transactionHtml).join(''):'<div class="empty"><b>No transactions</b>Your transactions will appear here.</div>'}</div>`}
+function filterTx(){const q=document.getElementById('txSearch').value.toLowerCase();document.getElementById('txList').innerHTML=data.transactions.slice().sort((a,b)=>b.created-a.created).filter(x=>`${x.note} ${x.category} ${x.method} ${x.date}`.toLowerCase().includes(q)).map(transactionHtml).join('')||'<div class="empty">No matching transactions.</div>'}
+function plannerView(){const t=totals();return `<h2 class="pageTitle">Budget Planner</h2><p class="subtle">Set your monthly income and category limits.</p><div class="summaryGrid"><div class="metric"><small>Income</small><b>${money(data.income)}</b></div><div class="metric"><small>Total budget</small><b>${money(t.budget)}</b></div></div><div class="settingsCard"><div class="settingRow"><div class="grow"><b>Monthly income</b><small>Salary and other income</small></div><button onclick="editPlan()">Edit</button></div>${data.categories.map(c=>`<div class="settingRow"><div class="grow"><b>${c.icon} ${esc(c.name)}</b><small>Budget: ${money(c.budget)}</small></div><button onclick="editCategory('${esc(c.name)}')">Edit</button></div>`).join('')}</div>`}
+function reportsView(){const t=totals();const by=data.categories.map(c=>({name:c.name,spent:data.transactions.filter(x=>x.type==='expense'&&x.category===c.name).reduce((a,x)=>a+x.amount,0)})).sort((a,b)=>b.spent-a.spent);return `<h2 class="pageTitle">Reports</h2><p class="subtle">August 2026 spending summary.</p><div class="summaryGrid"><div class="metric"><small>Income</small><b>${money(data.income)}</b></div><div class="metric"><small>Expenses</small><b>${money(t.spent)}</b></div><div class="metric"><small>Remaining</small><b>${money(t.available)}</b></div><div class="metric"><small>Budget used</small><b>${t.budget?Math.round(t.spent/t.budget*100):0}%</b></div></div><div class="sectionHead"><h2>Top categories</h2></div>${by.map(x=>`<div class="category"><div class="catTop"><b>${esc(x.name)}</b><span>${money(x.spent)}</span></div></div>`).join('')}`}
+function settingsView(){return `<h2 class="pageTitle">Settings & Sync</h2><p class="subtle">Keep a local copy and optionally back up transactions to your private Google Sheet.</p><div class="settingsCard"><div class="settingRow"><div class="grow"><b>Google Sheets</b><small>${syncUrl?'Connected':'Not connected'}</small></div><span class="status ${syncUrl?'connected':''}">${syncUrl?'CONNECTED':'OFFLINE'}</span></div><div class="settingRow"><div class="grow"><b>Cloud sync</b><small>Push and pull your transaction records.</small></div><button onclick="openSync()">Configure</button></div><div class="settingRow"><div class="grow"><b>Sync now</b><small>Pull latest records from your Sheet.</small></div><button onclick="syncAll(true)">Sync</button></div></div><div class="settingsCard"><div class="settingRow"><div class="grow"><b>Export data</b><small>Download your local transactions as CSV.</small></div><button onclick="exportCSV()">Export</button></div><div class="settingRow"><div class="grow"><b>Clear local data</b><small>This does not delete your Google Sheet.</small></div><button onclick="clearLocal()">Clear</button></div></div>`}
+
+function transactionForm(type){const cats=data.categories.map(c=>`<option value="${esc(c.name)}">${c.icon} ${esc(c.name)}</option>`).join('');return `<h2>Add ${type==='expense'?'Expense':'Income'}</h2><div class="segment"><button class="${type==='expense'?'active':''}" onclick="openExpense()">Expense</button><button class="${type==='income'?'active':''}" onclick="openIncome()">Income</button></div><div class="field"><label>Amount</label><input class="amountInput" id="amount" type="number" inputmode="decimal" placeholder="₹ 0" autofocus></div>${type==='expense'?`<div class="field"><label>Category</label><select id="category">${cats}</select></div>`:''}<div class="field"><label>Date</label><input id="date" type="date" value="${today()}"></div>${type==='expense'?`<div class="field"><label>Payment method</label><select id="method"><option>UPI</option><option>Cash</option><option>Debit Card</option><option>Credit Card</option><option>Bank Transfer</option></select></div>`:''}<div class="field"><label>${type==='expense'?'Merchant / note':'Income source'}</label><input id="note" placeholder="${type==='expense'?'e.g. Reliance Fresh':'e.g. Salary'}"></div><button class="submit" onclick="addTx('${type}')">Save ${type}</button>`}
+function openExpense(){openModal(transactionForm('expense'))}
+function openIncome(){openModal(transactionForm('income'))}
+function openModal(html){document.getElementById('modalContent').innerHTML=html;document.getElementById('modal').classList.remove('hidden');setTimeout(()=>document.getElementById('amount')?.focus(),50)}
 function closeModal(){document.getElementById('modal').classList.add('hidden')}
-function showTab(tab){if(tab==='dashboard'){render();return}let title=tab==='transactions'?'Transactions':tab==='planner'?'Monthly Planner':'Reports';document.getElementById('modal').classList.remove('hidden');if(tab==='transactions'){let rows=data.transactions.slice().sort((a,b)=>b.created-a).map(x=>`<tr><td>${x.date}</td><td>${x.category}</td><td>${x.type}</td><td>${money(x.amount)}</td></tr>`).join('');document.getElementById('modalContent').innerHTML=`<h2>${title}</h2><table><tr><th>Date</th><th>Category</th><th>Type</th><th>Amount</th></tr>${rows||'<tr><td colspan="4">No data</td></tr>'}</table>`}
-else if(tab==='planner'){document.getElementById('modalContent').innerHTML=`<h2>Monthly Planner</h2><div class="field"><label>Monthly income</label><input id="planIncome" type="number" value="${data.income}"></div><div class="field"><label>Total monthly budget</label><input id="planBudget" type="number" value="${totals().budget}"></div><button class="submit" onclick="savePlan()">Save plan</button>`}
-else {let t=totals();document.getElementById('modalContent').innerHTML=`<h2>Reports</h2><div class="card"><small>Total income</small><h2>${money(data.income)}</h2><small>Total expenses</small><h2>${money(t.spent)}</h2><small>Net remaining</small><h2>${money(t.available)}</h2></div><div class="card" style="margin-top:12px"><b>Top categories</b>${data.categories.map(c=>{let s=data.transactions.filter(x=>x.category===c.name&&x.type==='expense').reduce((a,x)=>a+x.amount,0);return `<p>${c.name}: <b>${money(s)}</b></p>`}).join('')}</div>`}}
-function savePlan(){data.income=Number(document.getElementById('planIncome').value)||0;data.budget=Number(document.getElementById('planBudget').value)||0;save();pushTransaction(data.transactions[data.transactions.length-1]);closeModal();render()}
+function modalOutside(e){if(e.target.id==='modal')closeModal()}
+function addTx(type){const amount=Number(document.getElementById('amount').value);if(!amount||amount<=0)return alert('Enter a valid amount.');const tx={id:crypto.randomUUID(),created:Date.now(),type,amount,category:type==='expense'?document.getElementById('category').value:'Income',date:document.getElementById('date').value,method:document.getElementById('method')?.value||'',note:document.getElementById('note').value.trim()};data.transactions.push(tx);if(type==='income')data.income+=amount;save();pushTransaction(tx);closeModal();render()}
+function editPlan(){openModal(`<h2>Edit monthly plan</h2><div class="field"><label>Monthly income</label><input id="planIncome" type="number" value="${data.income}"></div><div class="field"><label>Overall budget</label><input id="planBudget" type="number" value="${data.budget||data.categories.reduce((a,x)=>a+x.budget,0)}"></div><button class="submit" onclick="savePlan()">Save plan</button>`)}
+function savePlan(){data.income=Number(document.getElementById('planIncome').value)||0;data.budget=Number(document.getElementById('planBudget').value)||0;save();if(syncUrl)api('setBudget',{budget:data.budget}).catch(()=>{});closeModal();render()}
+function editCategory(name){const c=data.categories.find(x=>x.name===name);openModal(`<h2>Edit category</h2><div class="field"><label>Category</label><input id="catName" value="${esc(c.name)}" disabled></div><div class="field"><label>Monthly budget</label><input id="catBudget" type="number" value="${c.budget}"></div><button class="submit" onclick="saveCategory('${esc(name)}')">Save</button>`)}
+function saveCategory(name){const c=data.categories.find(x=>x.name===name);c.budget=Number(document.getElementById('catBudget').value)||0;save();closeModal();render()}
+function openDrawer(){document.getElementById('drawer').classList.add('open');document.getElementById('drawerBackdrop').classList.remove('hidden')}
+function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('drawerBackdrop').classList.add('hidden')}
+function showView(view){currentView=view;render();window.scrollTo({top:0,behavior:'smooth'})}
+function showAlerts(){const t=totals();openModal(`<h2>Budget alerts</h2><div class="card"><b>${t.spent>t.budget&&t.budget?'⚠️ Budget exceeded':'✅ No critical alerts'}</b><p class="subtle">${t.spent>t.budget&&t.budget?'Your expenses are above the current monthly budget.':'Your spending is currently within the budget.'}</p></div>`)}
+function openSync(){openModal(`<h2>Google Sheets sync</h2><p class="subtle">Paste the Google Apps Script Web App <b>/exec</b> URL. Your app keeps a local copy and sends transactions to your Sheet.</p><div class="field"><label>Apps Script Web App URL</label><input id="syncUrlInput" value="${esc(syncUrl)}" placeholder="https://script.google.com/macros/s/.../exec"></div><button class="submit" onclick="saveSync()">Save connection</button><button class="submit secondary" onclick="syncAll(true)">Sync now</button>`)}
+function saveSync(){syncUrl=document.getElementById('syncUrlInput').value.trim();if(syncUrl)localStorage.setItem(SYNC_KEY,syncUrl);else localStorage.removeItem(SYNC_KEY);closeModal();render();syncAll(true)}
+async function api(action,payload={}){if(!syncUrl)return null;const r=await fetch(syncUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...payload})});return await r.json()}
+async function pushTransaction(tx){if(!syncUrl)return;try{await api('addTransaction',{transaction:tx})}catch(e){console.warn('Sync push failed',e)}}
+async function syncAll(showMessage=false){if(!syncUrl){if(showMessage)alert('Connect Google Sheets first.');return}try{const r=await api('getAll');if(!r?.ok)throw new Error(r?.error||'Sync failed');data.transactions=r.transactions||[];data.income=Number(r.income||0);if(r.budget)data.budget=Number(r.budget);save();render();if(showMessage)alert('Sync complete.')}catch(e){if(showMessage)alert('Sync failed. Check your Apps Script URL and deployment.');console.warn(e)}}
+function exportCSV(){const rows=[['id','date','type','amount','category','method','note'],...data.transactions.map(x=>[x.id,x.date,x.type,x.amount,x.category,x.method,x.note])];const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='expense-transactions.csv';a.click();URL.revokeObjectURL(a.href)}
+function clearLocal(){if(confirm('Clear local transactions? Your Google Sheet will not be deleted.')){localStorage.removeItem(KEY);location.reload()}}
 render();
