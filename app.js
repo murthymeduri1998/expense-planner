@@ -1,4 +1,4 @@
-const DB_NAME='ExpensePlannerV4DB',DB_VERSION=7,TX_STORE='transactions',META_STORE='meta',HEALTH_STORE='health',SYNC_KEY='expensePlannerV4Sync',DEVICE_KEY='expensePlannerV4Device';
+const DB_NAME='ExpensePlannerV4DB',DB_VERSION=8,TX_STORE='transactions',META_STORE='meta',HEALTH_STORE='health',SYNC_KEY='expensePlannerV4Sync',DEVICE_KEY='expensePlannerV4Device';
 let db,currentView='dashboard',meta;
 function safeSyncConfig(){try{return JSON.parse(localStorage.getItem(SYNC_KEY)||'null')}catch(e){console.warn('Ignoring invalid saved sync config',e);try{localStorage.removeItem(SYNC_KEY)}catch(_){}return null}}
 let syncConfig=safeSyncConfig();
@@ -13,7 +13,20 @@ function normalizeMetaValue(m){
 }
 const defaults=[['Housing',5000,'🏠'],['Food',6000,'🍱'],['Transport',3000,'🚗'],['Shopping',2000,'🛍️'],['Bills & EMI',7000,'💳'],['Entertainment',2000,'🎬'],['Other',2000,'📦']];
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:0}),today=()=>new Date().toISOString().slice(0,10),esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])),uid=()=>crypto.randomUUID?crypto.randomUUID():'TX-'+Date.now()+'-'+Math.random().toString(16).slice(2);
-function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB_NAME,DB_VERSION);r.onupgradeneeded=()=>{let d=r.result;if(!d.objectStoreNames.contains(TX_STORE))d.createObjectStore(TX_STORE,{keyPath:'id'});if(!d.objectStoreNames.contains(META_STORE))d.createObjectStore(META_STORE,{keyPath:'key'});if(!d.objectStoreNames.contains(HEALTH_STORE))d.createObjectStore(HEALTH_STORE,{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function openDB(){return new Promise((ok,no)=>{
+  const openAt=(v)=>{
+    let r;
+    try{r=indexedDB.open(DB_NAME,v)}catch(e){no(e);return}
+    r.onupgradeneeded=()=>{let d=r.result;if(!d.objectStoreNames.contains(TX_STORE))d.createObjectStore(TX_STORE,{keyPath:'id'});if(!d.objectStoreNames.contains(META_STORE))d.createObjectStore(META_STORE,{keyPath:'key'});if(!d.objectStoreNames.contains(HEALTH_STORE))d.createObjectStore(HEALTH_STORE,{keyPath:'id'})};
+    r.onsuccess=()=>ok(r.result);
+    r.onerror=()=>no(r.error);
+    r.onblocked=()=>console.warn('IndexedDB upgrade is blocked by another tab/window');
+  };
+  let probe;
+  try{probe=indexedDB.open(DB_NAME)}catch(e){no(e);return}
+  probe.onsuccess=()=>{const current=probe.result.version;probe.result.close();openAt(Math.max(DB_VERSION,current))};
+  probe.onerror=()=>openAt(DB_VERSION);
+})}
 function allTx(){return new Promise((ok,no)=>{let r=db.transaction(TX_STORE).objectStore(TX_STORE).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function putTx(x){return new Promise((ok,no)=>{let r=db.transaction(TX_STORE,'readwrite').objectStore(TX_STORE).put(x);r.onsuccess=ok;r.onerror=()=>no(r.error)})}
 function clearTx(){return new Promise((ok,no)=>{let r=db.transaction(TX_STORE,'readwrite').objectStore(TX_STORE).clear();r.onsuccess=ok;r.onerror=()=>no(r.error)})}
