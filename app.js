@@ -1,4 +1,4 @@
-const DB_NAME='ExpensePlannerV4DB',DB_VERSION=2,TX_STORE='transactions',META_STORE='meta',HEALTH_STORE='health',SYNC_KEY='expensePlannerV4Sync',DEVICE_KEY='expensePlannerV4Device';
+const DB_NAME='ExpensePlannerV4DB',DB_VERSION=7,TX_STORE='transactions',META_STORE='meta',HEALTH_STORE='health',SYNC_KEY='expensePlannerV4Sync',DEVICE_KEY='expensePlannerV4Device';
 let db,currentView='dashboard',meta;
 function safeSyncConfig(){try{return JSON.parse(localStorage.getItem(SYNC_KEY)||'null')}catch(e){console.warn('Ignoring invalid saved sync config',e);try{localStorage.removeItem(SYNC_KEY)}catch(_){}return null}}
 let syncConfig=safeSyncConfig();
