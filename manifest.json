@@ -1,15 +1,1 @@
-{
-  "name": "Life Planner",
-  "short_name": "Life Planner",
-  "start_url": ".",
-  "display": "standalone",
-  "background_color": "#f5f7fb",
-  "theme_color": "#111827",
-  "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
-  ]
-}
+{"name":"Life Planner","short_name":"Life Planner","start_url":"./","display":"standalone","background_color":"#f7f8fa","theme_color":"#0f172a","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
