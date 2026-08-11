@@ -1,1 +1,15 @@
-{"name":"Life Planner","short_name":"Life Planner","start_url":"./","display":"standalone","background_color":"#f7f8fa","theme_color":"#0f172a","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{
+  "name": "Expense Planner",
+  "short_name": "Expenses",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
