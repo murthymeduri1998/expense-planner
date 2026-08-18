@@ -27,13 +27,15 @@ function openDB(){return new Promise((ok,no)=>{
   probe.onsuccess=()=>{const current=probe.result.version;probe.result.close();openAt(Math.max(DB_VERSION,current))};
   probe.onerror=()=>openAt(DB_VERSION);
 })}
-function allTx(){return new Promise((ok,no)=>{let r=db.transaction(TX_STORE).objectStore(TX_STORE).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function allTxRaw(){return new Promise((ok,no)=>{let r=db.transaction(TX_STORE).objectStore(TX_STORE).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function allTx(){return allTxRaw().then(rows=>rows.filter(x=>!x.deleted))}
 function putTx(x){return new Promise((ok,no)=>{let r=db.transaction(TX_STORE,'readwrite').objectStore(TX_STORE).put(x);r.onsuccess=ok;r.onerror=()=>no(r.error)})}
 function clearTx(){return new Promise((ok,no)=>{let r=db.transaction(TX_STORE,'readwrite').objectStore(TX_STORE).clear();r.onsuccess=ok;r.onerror=()=>no(r.error)})}
 function getMeta(){return new Promise((ok,no)=>{let r=db.transaction(META_STORE).objectStore(META_STORE).get('meta');r.onsuccess=()=>ok(r.result?.value||{income:0,budget:0,categories:defaults.map(x=>({name:x[0],budget:x[1],icon:x[2]}))});r.onerror=()=>no(r.error)})}
 function putMeta(){return new Promise((ok,no)=>{let r=db.transaction(META_STORE,'readwrite').objectStore(META_STORE).put({key:'meta',value:meta});r.onsuccess=ok;r.onerror=()=>no(r.error)})}
 function deviceId(){let x=localStorage.getItem(DEVICE_KEY);if(!x){x='DEV-'+uid();localStorage.setItem(DEVICE_KEY,x)}return x}
-function allHealth(){return new Promise((ok,no)=>{let r=db.transaction(HEALTH_STORE).objectStore(HEALTH_STORE).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function allHealthRaw(){return new Promise((ok,no)=>{let r=db.transaction(HEALTH_STORE).objectStore(HEALTH_STORE).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function allHealth(){return allHealthRaw().then(rows=>rows.filter(x=>!x.deleted))}
 function putHealth(x){return new Promise((ok,no)=>{let r=db.transaction(HEALTH_STORE,'readwrite').objectStore(HEALTH_STORE).put(x);r.onsuccess=ok;r.onerror=()=>no(r.error)})}
 function deleteHealth(id){return new Promise((ok,no)=>{let r=db.transaction(HEALTH_STORE,'readwrite').objectStore(HEALTH_STORE).delete(id);r.onsuccess=ok;r.onerror=()=>no(r.error)})}
 function healthUid(prefix='HL'){return prefix+'-'+uid()}
@@ -51,6 +53,7 @@ function svgBars(data,title,format='number'){
   return `<div class="chartSvgWrap"><div class="chartTitle">${esc(title)}</div><svg class="barChart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line x1="${pad.l}" y1="${h-pad.b}" x2="${w-pad.r}" y2="${h-pad.b}" stroke="#dfe5ee"/><line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${h-pad.b}" stroke="#dfe5ee"/>${bars}</svg></div>`;
 }
 function waterRing(ml,goal){const pct=goal?Math.min(100,ml/goal*100):0;const r=74,c=2*Math.PI*r,len=c*pct/100;return `<div class="waterRing"><svg viewBox="0 0 180 180"><circle cx="90" cy="90" r="${r}" fill="none" stroke="#e9e7ff" stroke-width="14"/><circle cx="90" cy="90" r="${r}" fill="none" stroke="#6c63e8" stroke-width="14" stroke-linecap="round" stroke-dasharray="${len} ${c-len}" transform="rotate(-90 90 90)"/><text x="90" y="86" text-anchor="middle" class="ringValue">${Math.round(ml)} ml</text><text x="90" y="108" text-anchor="middle" class="ringSub">of ${Math.round(goal)} ml</text></svg></div>`}
+function updateWaterAppIcon(ml,goal){try{window.LPWaterIcon?.setLevel(goal?ml/goal*100:0)}catch(e){console.warn('Water icon update failed',e)}}
 function last7Days(){const out=[];const now=new Date();for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(now.getDate()-i);out.push(d.toISOString().slice(0,10))}return out}
 function dayLabel(d){return new Date(d+'T00:00:00').toLocaleDateString('en-US',{weekday:'short'}).slice(0,3)}
 function parseFoodEntries(text){
@@ -60,9 +63,6 @@ function parseFoodEntries(text){
 }
 function calcFoodText(text){return parseFoodEntries(text).reduce((s,x)=>{const c=foodCalc(x.food,x.grams);return {calories:s.calories+c.calories,protein:s.protein+c.protein,carbs:s.carbs+c.carbs}}, {calories:0,protein:0,carbs:0})}
 
-const exerciseCatalog=['Bench Press','Incline Dumbbell Press','Chest Press','Butterfly','Shoulder Press','Lateral Raise','Front Raise','Arnold Press','Lat Pulldown','Seated Row','Cable Row','Biceps Curl','Hammer Curl','Triceps Pushdown','Overhead Triceps Extension','Squat','Leg Press','Leg Extension','Leg Curl','Calf Raise','Deadlift','Lunges','Push-ups','Pull-ups'];
-const cardioCatalog=['Treadmill Walking','Treadmill Running','Cycling','Elliptical','Stair Climber','Outdoor Walking','Outdoor Running','Jump Rope'];
-const coreCatalog=['Crunches','Leg Raises','Plank','Russian Twists','Ab Machine','Mountain Climbers','Bicycle Crunches'];
 const foodCatalog=[['Rice',130,2.7,28],['Oats',389,16.9,66.3],['Paneer',265,18.3,6.1],['Curd',61,3.5,4.7],['Milk',61,3.2,4.8],['Soya Chunks',345,52,33],['Dal',116,9,20],['Chana',164,8.9,27.4],['Rajma',127,8.7,22.8],['Carrot',41,0.9,9.6],['Cucumber',15,0.7,3.6],['Apple',52,0.3,13.8],['Banana',89,1.1,22.8],['Peanuts',567,25.8,16.1],['Almonds',579,21.2,21.6]];
 function foodMatch(q){q=String(q||'').toLowerCase();return foodCatalog.filter(x=>x[0].toLowerCase().includes(q)).slice(0,8)}
 function foodCalc(name,grams){let f=foodCatalog.find(x=>x[0].toLowerCase()===String(name||'').toLowerCase());if(!f)return {calories:0,protein:0,carbs:0};let k=num(grams)/100;return {calories:Math.round(f[1]*k),protein:+(f[2]*k).toFixed(1),carbs:+(f[3]*k).toFixed(1)}}
@@ -71,9 +71,9 @@ function shiftHealthDate(kind,delta){let el=document.getElementById(kind+'Date')
 function totals(a){const signed=a.reduce((s,x)=>s+(x.type==='income'?Math.abs(Number(x.amount)||0):-Math.abs(Number(x.amount)||0)),0),spent=a.filter(x=>x.type==='expense').reduce((s,x)=>s+Math.abs(Number(x.amount)||0),0),income=a.filter(x=>x.type==='income').reduce((s,x)=>s+Math.abs(Number(x.amount)||0),0),budget=Number(meta.budget||meta.categories.reduce((s,x)=>s+Number(x.budget||0),0)),savings=Math.max(income-spent,0),deficit=Math.max(spent-income,0);return{spent,budget,income,available:Math.max(income-spent,0),savings,deficit,signed}}
 function iconFor(c){return meta.categories.find(x=>x.name===c)?.icon||'₹'}
 function txHtml(x){return `<div class="tx"><div class="txIcon">${x.type==='income'?'💰':iconFor(x.category)}</div><div class="txMain"><b>${esc(x.note||x.category||'Income')}</b><small>${esc(x.date)} · ${esc(x.category||'Income')}${x.method?' · '+esc(x.method):''}</small></div><div class="txAmt ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'}${money(Math.abs(x.amount))}</div></div>`}
-async function render(){let a=await allTx();let fn={dashboard:dashboard,transactions:transactions,planner:planner,reports:reports,settings:settings,categories:categories,gym:gym,cardio:cardio,measurements:measurements,food:food,water:water,healthIssues:healthIssues}[currentView]||dashboard;document.getElementById('main').innerHTML=await fn(a);let titles={dashboard:'Dashboard',transactions:'Transactions',planner:'Budget Planner',reports:'Reports',settings:'Settings & Sync',categories:'Categories',gym:'Gym Workouts',cardio:'Cardio & Core',measurements:'Body Measurements',food:'Food & Calories',water:'Water Intake',healthIssues:'Health Issues'};document.getElementById('pageTitle').textContent=titles[currentView]||'Dashboard';document.getElementById('eyebrow').textContent=['gym','cardio','measurements','food','water','healthIssues','categories'].includes(currentView)?'FITNESS & HEALTH':currentView==='dashboard'?'AUGUST 2026':'EXPENSE PLANNER';document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView))}
-function showView(v){currentView=v;render()}
-function showReport(mode){reportMode=mode;currentView='reports';render();window.scrollTo({top:0,behavior:'smooth'})}
+async function render(){let a=await allTx();let fn={dashboard:dashboard,transactions:transactions,planner:planner,reports:reports,settings:settings,categories:categories,gym:gym,cardio:cardio,measurements:measurements,food:food,water:water,healthIssues:healthIssues}[currentView]||dashboard;document.getElementById('main').innerHTML=await fn(a);if(currentView==='water'){const hh=await allHealth(),dd=document.getElementById('waterDate')?.value||today(),rr=hh.filter(x=>x.kind==='water'&&x.date===dd),mm=rr.reduce((q,x)=>q+num(x.amount),0),gg=num(rr.find(x=>x.goal)?.goal)||2500;updateWaterAppIcon(mm,gg)}let titles={dashboard:'Dashboard',transactions:'Transactions',planner:'Budget Planner',reports:'Reports',settings:'Settings & Sync',categories:'Categories',gym:'Gym Workouts',cardio:'Cardio & Core',measurements:'Body Measurements',food:'Food & Calories',water:'Water Intake',healthIssues:'Health Issues'};document.getElementById('pageTitle').textContent=titles[currentView]||'Dashboard';document.getElementById('eyebrow').textContent=['gym','cardio','measurements','food','water','healthIssues','categories'].includes(currentView)?'FITNESS & HEALTH':currentView==='dashboard'?'AUGUST 2026':'EXPENSE PLANNER';document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView))}
+
+function showReport(mode){reportMode=mode;currentView='reports';render();const main=document.getElementById('main');if(main)main.scrollTo({top:0,behavior:'smooth'})}
 function setReportRange(v){reportRange=v;render()}
 function smartSuggestions(a,h){const out=[];const t=totals(a);if(t.deficit>0)out.push(`⚠️ Spending is ${money(t.deficit)} above income. Review the highest-spend category.`);else if(t.savings>0)out.push(`💰 You have ${money(t.savings)} available after expenses. Consider assigning part of it to a savings goal.`);const todayStr=today();const water=h.filter(x=>x.kind==='water'&&x.date===todayStr).reduce((s,x)=>s+num(x.amount),0);if(water<2000)out.push(`💧 Hydration is ${Math.round(water)} ml today. Add water entries to reach your daily target.`);const workouts=h.filter(x=>(x.kind==='workout'||x.kind==='cardio'||x.kind==='core')&&x.date===todayStr);if(!workouts.length)out.push('🏋️ No workout logged today. If today is a training day, add your workout.');const weights=h.filter(x=>x.kind==='weight'||(x.kind==='measurement'&&x.weight)).sort((x,y)=>x.date.localeCompare(y.date));if(weights.length>=2){const a1=num(weights[weights.length-2].weight),a2=num(weights[weights.length-1].weight);if(a2>a1)out.push(`⚖️ Weight is up ${(a2-a1).toFixed(1)} kg from the previous log; review the weekly trend rather than a single day.`);else if(a2<a1)out.push(`⚖️ Weight is down ${(a1-a2).toFixed(1)} kg from the previous log.`)}return out.slice(0,4).map(x=>`<p>• ${esc(x)}</p>`).join('')||'<p>Keep logging data to unlock suggestions.</p>'}
 async function dashboard(a){
@@ -176,11 +176,91 @@ function updateFoodRowsCalc(){const items=[...document.querySelectorAll('.fFoodT
 async function saveFood(){const textItems=[...document.querySelectorAll('.fFoodText')].flatMap(el=>parseFoodEntries(el.value||''));if(!textItems.length)return alert('Add at least one food with grams.');const now=Date.now(),date=selectedDate('fDate'),meal=document.getElementById('fMeal').value;for(const item of textItems){const n=foodCalc(item.food,item.grams);await putHealth({id:healthUid('FO'),kind:'food',created:now,updated:Date.now(),date,meal,food:item.food,grams:item.grams,calories:n.calories,protein:n.protein,carbs:n.carbs});}closeModal();await render();syncHealthNow()}
 function openWater(){const hPromise=allHealth();openModal(`<h2>Log Water</h2><p class="subtle">Quickly record each glass or bottle. Your daily total is calculated automatically.</p><div class="field"><label>Date</label><input id="waterDate" type="date" value="${today()}"></div><div class="field"><label>Time</label><input id="waterTime" type="time" value="${new Date().toTimeString().slice(0,5)}"></div><div class="field"><label>Water amount (ml)</label><input id="waterAmount" type="number" inputmode="numeric" placeholder="250"></div><div class="field"><label>Daily goal (ml)</label><input id="waterGoal" type="number" value="2500"></div><button class="submit" onclick="saveWater()">Save Water</button>`)}
 async function saveWater(){const amount=num(document.getElementById('waterAmount').value),goal=num(document.getElementById('waterGoal').value)||2500;if(!amount)return alert('Enter water amount in ml.');const x={id:healthUid('WA'),kind:'water',created:Date.now(),updated:Date.now(),date:document.getElementById('waterDate').value,time:document.getElementById('waterTime').value,amount,goal};await putHealth(x);closeModal();await render();syncHealthNow()}
-async function water(){const h=await allHealth(),d=document.getElementById('waterDate')?.value||today(),rows=h.filter(x=>x.kind==='water'&&x.date===d).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||''))),ml=rows.reduce((s,x)=>s+num(x.amount),0),goal=num(rows.find(x=>x.goal)?.goal)||2500,days=last7Days(),weekly=days.map(x=>({label:dayLabel(x),value:h.filter(z=>z.kind==='water'&&z.date===x).reduce((s,z)=>s+num(z.amount),0)}));return `<h2 class="pageTitle">Water Intake</h2><p class="subtle">Track hydration throughout the day and compare your intake across the week.</p>${healthDateNav('water',d)}<section class="waterHero"><div><span class="eyebrowPill">DAILY HYDRATION</span><h2>${Math.round(ml)} ml</h2><p>Goal ${Math.round(goal)} ml · ${Math.round(goal?ml/goal*100:0)}% complete</p><button class="waterAdd" onclick="openWater()">＋ Add water</button></div>${waterRing(ml,goal)}</section><div class="chartGrid"><section class="chartCard">${svgBars(weekly,'Weekly hydration (ml)')}</section><section class="chartCard"><div class="sectionHead"><h2>Today's records</h2><span>${rows.length} entries</span></div>${rows.length?rows.map(x=>`<div class="tx"><div class="txIcon waterIcon">💧</div><div class="txMain"><b>${x.amount} ml</b><small>${esc(x.time||'')} · Water</small></div><button onclick="removeHealth('${x.id}')">×</button></div>`).join(''):'<div class="empty"><b>No water logged</b>Add your first glass.</div>'}</section></div>`}
+async function water(){
+  const h=await allHealth();
+  const d=document.getElementById('waterDate')?.value||today();
+  const rows=h.filter(x=>x.kind==='water'&&x.date===d).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
+  const ml=rows.reduce((s,x)=>s+num(x.amount),0);
+  const goal=num(rows.find(x=>x.goal)?.goal)||2500;
+  const pct=Math.min(100,goal?ml/goal*100:0);
+  const days=last7Days();
+  const weekly=days.map(x=>({label:dayLabel(x),value:h.filter(z=>z.kind==='water'&&z.date===x).reduce((s,z)=>s+num(z.amount),0)}));
+  const rem=window.LPWaterReminders?.get?.()||{enabled:false,intervalMinutes:120,start:'08:00',end:'22:00',amountMl:250};
+  return `<h2 class="pageTitle">Water Intake</h2>
+  <p class="subtle">Track hydration throughout the day, compare your weekly intake and set reminders.</p>
+  ${healthDateNav('water',d)}
+  <section class="waterHero waterHeroEnhanced">
+    <div class="waterHeroCopy">
+      <span class="eyebrowPill">DAILY HYDRATION</span>
+      <h2>${Math.round(ml)} ml</h2>
+      <p>Goal ${Math.round(goal)} ml · ${Math.round(pct)}% complete</p>
+      <button class="waterAdd" onclick="openWater()">＋ Add water</button>
+    </div>
+    <div class="waterGlass waterGlassLarge" aria-label="Animated water glass at ${Math.round(pct)} percent">
+      <div class="waterLiquid" style="height:${pct}%"><span></span></div>
+      <div class="waterGlassShine"></div>
+    </div>
+    ${waterRing(ml,goal)}
+  </section>
+  <div class="chartGrid">
+    <section class="chartCard">${svgBars(weekly,'Weekly hydration (ml)')}</section>
+    <section class="chartCard">
+      <div class="sectionHead"><h2>Today's records</h2><span>${rows.length} entries</span></div>
+      ${rows.length?rows.map(x=>`<div class="tx"><div class="txIcon waterIcon">💧</div><div class="txMain"><b>${x.amount} ml</b><small>${esc(x.time||'')} · Water</small></div><button onclick="removeHealth('${x.id}')">×</button></div>`).join(''):'<div class="empty"><b>No water logged</b>Add your first glass.</div>'}
+    </section>
+  </div>
+  <section class="card waterReminderCard">
+    <div class="sectionHead">
+      <div><h2>Water reminders</h2><p class="subtle compact">Remind me to drink during my chosen hours.</p></div>
+      <span class="status ${rem.enabled?'connected':''}">${rem.enabled?'ON':'OFF'}</span>
+    </div>
+    <div class="summaryGrid">
+      <div class="field"><label>Every (minutes)</label><input id="waterReminderInterval" type="number" min="15" step="15" value="${rem.intervalMinutes}"></div>
+      <div class="field"><label>Amount (ml)</label><input id="waterReminderAmount" type="number" min="50" step="50" value="${rem.amountMl}"></div>
+      <div class="field"><label>Start</label><input id="waterReminderStart" type="time" value="${rem.start}"></div>
+      <div class="field"><label>End</label><input id="waterReminderEnd" type="time" value="${rem.end}"></div>
+    </div>
+    <div class="actions reminderActions">
+      <button class="primary" onclick="saveWaterReminders()">Save & enable</button>
+      <button onclick="testWaterReminder()">Test notification</button>
+      <button onclick="disableWaterReminders()">Disable</button>
+    </div>
+    <p class="subtle reminderNote">The settings are stored locally. Browser notifications require permission. A normal web/PWA timer cannot guarantee a notification when iOS has completely suspended the app; reliable closed-app iPhone reminders require Web Push/native notification support.</p>
+  </section>`;
+}
 function openIssue(){openModal(`<h2>Add Health Issue</h2><div class="field"><label>Date</label><input id="iDate" type="date" value="${today()}"></div><div class="field"><label>Issue</label><input id="iIssue" placeholder="Back pain, fatigue, headache…"></div><div class="field"><label>Severity (1–10)</label><input id="iSeverity" type="number" min="1" max="10" value="5"></div><div class="field"><label>Notes</label><input id="iNote" placeholder="Optional note"></div><button class="submit" onclick="saveIssue()">Save Issue</button>`)}
 async function saveIssue(){let issue=document.getElementById('iIssue').value.trim();if(!issue)return alert('Enter an issue.');let x={id:healthUid('IS'),kind:'issue',created:Date.now(),updated:Date.now(),date:selectedDate('iDate'),issue,severity:Math.max(1,Math.min(10,num(document.getElementById('iSeverity').value))),note:document.getElementById('iNote').value.trim()};await putHealth(x);closeModal();await render();syncHealthNow()}
-async function removeHealth(id){if(!confirm('Delete this log?'))return;const rows=await allHealth();const x=rows.find(r=>r.id===id);if(x){x.deleted=true;x.updated=Date.now();await putHealth(x)}await render();syncHealthNow()}
-async function syncHealthNow(){if(!syncConfig||!navigator.onLine)return;try{let h=await allHealth();let r=await api('upsertHealth',{records:h});if(r.ok){syncConfig.lastSync=Date.now();syncConfig.devices=r.devices||syncConfig.devices||[];localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig));updateBadge()}}catch(e){console.warn('Health background sync failed',e)}}
+async function removeHealth(id){if(!confirm('Delete this log?'))return;const rows=await allHealthRaw();const x=rows.find(r=>r.id===id);if(x){x.deleted=true;x.updated=Date.now();await putHealth(x)}await render();syncHealthNow()}
+async function syncHealthNow(){if(!syncConfig||!navigator.onLine)return;try{let h=await allHealthRaw();let r=await api('upsertHealth',{records:h});if(r.ok){syncConfig.lastSync=Date.now();syncConfig.devices=r.devices||syncConfig.devices||[];localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig));updateBadge()}}catch(e){console.warn('Health background sync failed',e)}}
+function disableWaterReminders(){
+  if(window.LPWaterReminders?.disable) window.LPWaterReminders.disable();
+  else if(window.LPWaterReminders){const s=window.LPWaterReminders.get();s.enabled=false;window.LPWaterReminders.save(s);}
+  toast('Water reminders disabled.');
+  render();
+}
+async function saveWaterReminders(){
+  if(!window.LPWaterReminders)return;
+  const interval=Math.max(15,num(document.getElementById('waterReminderInterval')?.value)||120);
+  const amount=Math.max(50,num(document.getElementById('waterReminderAmount')?.value)||250);
+  const start=document.getElementById('waterReminderStart')?.value||'08:00';
+  const end=document.getElementById('waterReminderEnd')?.value||'22:00';
+  const permission=await window.LPWaterReminders.requestPermission();
+  if(permission!=='granted'){toast('Notification permission was not granted.');return}
+  const current=window.LPWaterReminders.get();
+  window.LPWaterReminders.save({...current,enabled:true,intervalMinutes:interval,amountMl:amount,start,end});
+  window.LPWaterReminders.schedule();
+  toast('Water reminders enabled.');
+  await render();
+}
+async function testWaterReminder(){
+  if(!window.LPWaterReminders)return;
+  const permission=await window.LPWaterReminders.requestPermission();
+  if(permission!=='granted'){toast('Notification permission was not granted.');return}
+  const old=window.LPWaterReminders.get();
+  window.LPWaterReminders.save({...old,enabled:true});
+  await window.LPWaterReminders.notify();
+  toast('Test reminder sent.');
+}
 async function settings(){
   const last=syncConfig?.lastSync?new Date(syncConfig.lastSync).toLocaleString():'Never';
   const devices=syncConfig?.devices||[];
@@ -198,7 +278,7 @@ async function settings(){
   </div>
   <div class="sectionHead"><h2>Devices</h2><button type="button" onclick="syncNow(true)">Refresh</button></div>
   <div class="settingCard">${rows}</div>
-  <div class="settingCard"><div class="settingRow"><div class="grow"><b>Offline profile</b><small>${esc(getProfile()?.name||'Local user')} · login works without internet.</small></div><button type="button" onclick="logoutOffline()">Log out</button></div><div class="settingRow"><div class="grow"><b>Export CSV</b><small>Download local transactions.</small></div><button type="button" onclick="exportCSV()">Export</button></div><div class="settingRow"><div class="grow"><b>Clear local database</b><small>Does not delete Google Sheet.</small></div><button type="button" onclick="clearLocal()">Clear</button></div></div>`;
+  <div class="settingCard"><div class="settingRow"><div class="grow"><b>Water notifications</b><small>Manage hydration reminders from the Water module.</small></div><button type="button" onclick="showView('water')">Manage</button></div><div class="settingRow"><div class="grow"><b>Offline profile</b><small>${esc(getProfile()?.name||'Local user')} · login works without internet.</small></div><button type="button" onclick="logoutOffline()">Log out</button></div><div class="settingRow"><div class="grow"><b>Export CSV</b><small>Download local transactions.</small></div><button type="button" onclick="exportCSV()">Export</button></div><div class="settingRow"><div class="grow"><b>Clear local database</b><small>Does not delete Google Sheet.</small></div><button type="button" onclick="clearLocal()">Clear</button></div></div>`;
 }
 
 function form(type){let cats=meta.categories.map(c=>`<option value="${esc(c.name)}">${c.icon} ${esc(c.name)}</option>`).join('');return `<h2>Add ${type==='expense'?'Expense':'Income'}</h2><div class="segment"><button class="${type==='expense'?'active':''}" onclick="openExpense()">Expense</button><button class="${type==='income'?'active':''}" onclick="openIncome()">Income</button></div><div class="field"><label>Amount</label><input id="amount" class="amountInput" type="number" inputmode="decimal" step="0.01" placeholder="₹ 0 or -₹ 0"><small class="subtle">Positive = selected type. Negative reverses the type.</small></div>${type==='expense'?`<div class="field"><label>Category</label><input id="category" list="categoryList" autocomplete="off" placeholder="Type or choose a category"><datalist id="categoryList">${cats}</datalist><small class="subtle">You can type a new category; it will be saved automatically.</small></div>`:''}<div class="field"><label>Date</label><input id="date" type="date" value="${today()}"></div>${type==='expense'?`<div class="field"><label>Payment method</label><select id="method"><option>UPI</option><option>Cash</option><option>Debit Card</option><option>Credit Card</option><option>Bank Transfer</option></select></div>`:''}<div class="field"><label>${type==='expense'?'Merchant / note':'Income source'}</label><input id="note" placeholder="${type==='expense'?'e.g. Groceries':'e.g. Salary'}"></div><button class="submit" onclick="addTx('${type}')">Save ${type}</button>`}
@@ -207,7 +287,7 @@ async function addTx(type){let raw=Number(document.getElementById('amount').valu
 function openCategory(){openModal(`<h2>Add category</h2><div class="field"><label>Category name</label><input id="newCategory" placeholder="e.g. Medical, Fuel, Investments"></div><div class="field"><label>Monthly budget (optional)</label><input id="newCategoryBudget" type="number" value="0"></div><button class="submit" onclick="saveNewCategory()">Save category</button>`)}
 async function saveNewCategory(){const name=document.getElementById('newCategory').value.trim();if(!name)return alert('Enter a category name.');if(meta.categories.some(c=>c.name.toLowerCase()===name.toLowerCase()))return alert('Category already exists.');meta.categories.push({name,budget:num(document.getElementById('newCategoryBudget').value),icon:'📦'});await putMeta();closeModal();await render();if(syncConfig){syncMetaNow();syncNow(false)}}
 function editPlan(){openModal(`<h2>Edit monthly plan</h2><div class="field"><label>Monthly income</label><input id="planIncome" type="number" value="${meta.income}"></div><div class="field"><label>Total budget</label><input id="planBudget" type="number" value="${meta.budget||meta.categories.reduce((s,x)=>s+x.budget,0)}"></div><button class="submit" onclick="savePlan()">Save plan</button>`)}async function savePlan(){meta.income=Number(document.getElementById('planIncome').value)||0;meta.budget=Number(document.getElementById('planBudget').value)||0;await putMeta();closeModal();render();if(syncConfig){syncMetaNow();syncNow(false)}}function editCategory(n){let c=meta.categories.find(x=>x.name===n);openModal(`<h2>Edit category</h2><div class="field"><label>Category</label><input disabled value="${esc(c.name)}"></div><div class="field"><label>Monthly budget</label><input id="catBudget" type="number" value="${c.budget}"></div><button class="submit" onclick="saveCategory('${esc(n)}')">Save</button>`)}async function saveCategory(n){meta.categories.find(x=>x.name===n).budget=Number(document.getElementById('catBudget').value)||0;await putMeta();closeModal();render()}
-function openDrawer(){document.getElementById('drawer').classList.add('open');document.getElementById('backdrop').classList.remove('hidden')}function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('backdrop').classList.add('hidden')}function showView(v){currentView=v;render();window.scrollTo({top:0,behavior:'smooth'})}
+function openDrawer(){document.getElementById('drawer').classList.add('open');document.getElementById('backdrop').classList.remove('hidden')}function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('backdrop').classList.add('hidden')}function showView(v){currentView=v;render();const main=document.getElementById('main');if(main)main.scrollTo({top:0,behavior:'smooth'})}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
 function updateBadge(){let b=document.getElementById('syncBadge');const online=navigator.onLine; b.classList.toggle('online',!!syncConfig&&online);b.querySelector('span').textContent=!online?'Offline':(syncConfig?'Online':'Local only')}
 window.addEventListener('online',()=>{updateBadge();if(syncConfig)syncNow(false)});window.addEventListener('offline',updateBadge);
@@ -219,7 +299,7 @@ async function api(action,payload={}){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),20000);
   try{
-    const r=await fetch(DEFAULT_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,deviceId:deviceId(),deviceName:syncConfig?.deviceName||deviceNameGuess(),...payload}),signal:controller.signal,cache:'no-store'});
+    const r=await fetch(DEFAULT_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,deviceId:deviceId(),deviceName:syncConfig?.deviceName||deviceNameGuess(),sheetId:syncConfig?.sheetId||'',...payload}),signal:controller.signal,cache:'no-store'});
     const text=await r.text();
     let data;try{data=JSON.parse(text)}catch(e){throw Error('Apps Script returned non-JSON (HTTP '+r.status+'): '+text.slice(0,180))}
     if(!r.ok) throw Error('Apps Script HTTP '+r.status+(data?.error?': '+data.error:''));
@@ -257,15 +337,15 @@ async function startConnection(){
     closeModal();updateBadge();await render();toast('Google Sheets connected and synced.');
   }catch(e){console.error('CONNECT ERROR',e);if(err)err.textContent='Connection failed: '+(e.message||e);if(btn){btn.disabled=false;btn.textContent='Connect & Merge'}}
 }
-async function mergeLocalWithCloud(cloud,pushAfterMerge=true){const local=await allTx(),m=new Map();[...cloud,...local].forEach(x=>{const old=m.get(x.id);if(!old||Number(x.updated||x.created||0)>Number(old.updated||old.created||0))m.set(x.id,x)});for(const x of m.values())await putTx({...x});if(pushAfterMerge&&syncConfig){const r=await api('upsertMany',{transactions:[...m.values()]});if(!r.ok)throw Error(r.error||'Upload failed');if(r.health)await mergeHealth(r.health,false);syncConfig.lastSync=Date.now();syncConfig.devices=r.devices||[];localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig))}}
-async function mergeHealth(cloud,pushAfterMerge=true){const local=await allHealth(),m=new Map();[...(cloud||[]),...local].forEach(x=>{const old=m.get(x.id);if(!old||Number(x.updated||x.created||0)>Number(old.updated||old.created||0))m.set(x.id,x)});for(const x of m.values())await putHealth({...x});if(pushAfterMerge&&syncConfig){const r=await api('upsertHealth',{records:[...m.values()]});if(!r.ok)throw Error(r.error||'Health upload failed')}}
+async function mergeLocalWithCloud(cloud,pushAfterMerge=true){const local=await allTxRaw(),m=new Map();[...cloud,...local].forEach(x=>{const old=m.get(x.id);if(!old||Number(x.updated||x.created||0)>Number(old.updated||old.created||0))m.set(x.id,x)});for(const x of m.values())await putTx({...x});if(pushAfterMerge&&syncConfig){const r=await api('upsertMany',{transactions:[...m.values()]});if(!r.ok)throw Error(r.error||'Upload failed');if(r.health)await mergeHealth(r.health,false);syncConfig.lastSync=Date.now();syncConfig.devices=r.devices||[];localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig))}}
+async function mergeHealth(cloud,pushAfterMerge=true){const local=await allHealthRaw(),m=new Map();[...(cloud||[]),...local].forEach(x=>{const old=m.get(x.id);if(!old||Number(x.updated||x.created||0)>Number(old.updated||old.created||0))m.set(x.id,x)});for(const x of m.values())await putHealth({...x});if(pushAfterMerge&&syncConfig){const r=await api('upsertHealth',{records:[...m.values()]});if(!r.ok)throw Error(r.error||'Health upload failed')}}
 async function syncMetaNow(){if(!syncConfig)return;try{const r=await api('upsertMeta',{meta});if(r.ok){syncConfig.lastSync=Date.now();localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig));updateBadge()}}catch(e){console.warn('Meta sync failed',e)}}
 let syncBusy=false;
 async function syncNow(manual=false){
   if(syncBusy)return;if(!navigator.onLine){updateBadge();if(manual)toast('Offline — data is saved locally.');return}
   if(!syncConfig){if(!manual)return;if(!(await discoverConnection())){connectWizard();return}}
   syncBusy=true;const b=document.getElementById('syncBadge');b?.classList.add('syncing');if(b)b.querySelector('span').textContent='Syncing…';
-  try{const r=await api('getAll');if(!r.ok)throw Error('Cloud read failed: '+(r.error||'unknown error'));await mergeLocalWithCloud(r.transactions||[],false);await mergeHealth(r.health||[],false);await mergeMetaCloud(r.meta);const allT=await allTx(),allH=await allHealth();const up=await api('upsertMany',{transactions:allT});if(!up.ok)throw Error('Transactions sync failed: '+(up.error||'unknown error'));const uh=await api('upsertHealth',{records:allH});if(!uh.ok)throw Error('Health sync failed: '+(uh.error||'unknown error'));const um=await api('upsertMeta',{meta});if(!um.ok)throw Error('Categories/budget sync failed: '+(um.error||'unknown error'));syncConfig.devices=uh.devices||up.devices||um.devices||syncConfig.devices||[];syncConfig.lastSync=Date.now();localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig));updateBadge();if(manual)toast('Sync complete')}
+  try{const r=await api('getAll');if(!r.ok)throw Error('Cloud read failed: '+(r.error||'unknown error'));await mergeLocalWithCloud(r.transactions||[],false);await mergeHealth(r.health||[],false);await mergeMetaCloud(r.meta);const allT=await allTxRaw(),allH=await allHealthRaw();const up=await api('upsertMany',{transactions:allT});if(!up.ok)throw Error('Transactions sync failed: '+(up.error||'unknown error'));const uh=await api('upsertHealth',{records:allH});if(!uh.ok)throw Error('Health sync failed: '+(uh.error||'unknown error'));const um=await api('upsertMeta',{meta});if(!um.ok)throw Error('Categories/budget sync failed: '+(um.error||'unknown error'));syncConfig.devices=uh.devices||up.devices||um.devices||syncConfig.devices||[];syncConfig.lastSync=Date.now();localStorage.setItem(SYNC_KEY,JSON.stringify(syncConfig));updateBadge();if(manual)toast('Sync complete')}
   catch(e){console.error('SYNC ERROR',e);updateBadge();if(manual)toast((e?.message||'Sync failed')+' — local data is safe.')}
   finally{b?.classList.remove('syncing');updateBadge();syncBusy=false}
 }
