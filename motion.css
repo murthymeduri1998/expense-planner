@@ -149,3 +149,34 @@ circle {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* V9.2 hardening: animation must work on both desktop and mobile */
+.bottom, .bottomNav, .bottom-navigation, .mobile-bottom-nav, .mobileNavBar {
+  display: none !important;
+}
+
+#main > * { will-change: transform, opacity; }
+.hero, .card, .metric, .category, .tx, .settingCard, .chartCard, .waterCard, .waterHero {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.drawer, .backdrop { will-change: transform, opacity; }
+button, .iconBtn, .syncBadge, .actions button, .submit {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes lp-tap {
+  0% { transform: scale(1); }
+  50% { transform: scale(.95); }
+  100% { transform: scale(1); }
+}
+.lp-tap { animation: lp-tap 180ms ease both !important; }
+
+@media (max-width:699px) {
+  .hero { animation: lp-mobile-hero 520ms cubic-bezier(.2,.75,.25,1) both; }
+  @keyframes lp-mobile-hero {
+    from { opacity:0; transform:translateY(14px) scale(.985); }
+    to { opacity:1; transform:translateY(0) scale(1); }
+  }
+}
